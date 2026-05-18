@@ -5,58 +5,86 @@ from .models import Post, Like, Comment
 from django.contrib.auth.models import User
 from django.contrib import messages
 from django.http.response import StreamingHttpResponse, JsonResponse
-from openai import OpenAI
+from openai import OpenAI # This is correct for Groq using OpenAI client
 from django.views.decorators.csrf import csrf_exempt
 from dotenv import load_dotenv
 import os
 import json
 
-load_dotenv()
+# ====================================================================
+# API KEY & AI SETUP
+# ====================================================================
 
-# ✅ GROQ SETUP (safe for GitHub)
+# Load environment variables from .env file
+load_dotenv() 
+
+# Configure Groq client using the OpenAI library
 client = OpenAI(
-    api_key=os.getenv("GROQ_API_KEY"),
+    api_key=os.getenv("GROQ_API_KEY"), # Reads from your .env file
     base_url="https://api.groq.com/openai/v1"
 )
 
+# ====================================================================
+
 def index(request):
+    # This view is usually for your main landing page. 
+    # If your AI chat is on 'ai.html', then this 'index' might not be used for AI.
     return render(request, 'index.html')
 
+@login_required 
+def ai(request):
+    return render(request, "ai.html") # This should render your AI chat template
+
+
 def generate_response(question):
+    """Generates a streaming response from the Groq AI model."""
     try:
-        # ✅ Using Groq's fast & free model
         stream = client.chat.completions.create(
-            model="llama-3.1-8b-instant",
-            messages=[{"role": "user", "content": question}],
-            stream=True
+            model="llama-3.1-8b-instant", # Or "llama3-70b-8192" or "mixtral-8x7b-32768"
+            messages=[
+                {"role": "system", "content": "You are a helpful AI assistant for a campus social media app. Provide concise and relevant information."},
+                {"role": "user", "content": question}
+            ],
+            stream=True,
+            temperature=0.7, 
+            max_tokens=1024, 
         )
+
         for chunk in stream:
             if chunk.choices[0].delta.content is not None:
                 yield chunk.choices[0].delta.content
-    except Exception as e:
-        # Graceful fallback so your app doesn't crash
-        yield f"⚠️ AI Service Error: {str(e)}"
 
-        
-@csrf_exempt
+    except Exception as e:
+        print(f"AI Error: {e}") 
+        yield f"⚠️ AI Service Error: I encountered an issue. Please try again or check server logs. ({str(e)})"
+
+
+@csrf_exempt 
 def answer(request):
-    """Handles streaming AI response"""
+    """Handles streaming AI response for AJAX requests."""
     if request.method == "POST":
         try:
             data = json.loads(request.body)
-            message = data.get("message", "")
-        except:
-            message = ""
+            message = data.get("message", "").strip()
+            if not message: # Don't send empty messages to AI
+                return JsonResponse({"error": "Message cannot be empty"}, status=400)
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Invalid JSON"}, status=400)
+        except Exception:
+            return JsonResponse({"error": "Bad request format"}, status=400)
 
-        def stream():
-            # Replace this with your actual AI streaming logic
-            response = f"AI Response to: {message}"
-            for word in response.split():
-                yield word + " "
+        # THIS IS THE CRITICAL FIX: Calls generate_response which talks to Groq
+        return StreamingHttpResponse(
+            generate_response(message),
+            content_type="text/plain"
+        )
+    
+    return JsonResponse({"error": "Method not allowed"}, status=405) 
 
-        return StreamingHttpResponse(stream(), content_type="text/plain")
 
-    return StreamingHttpResponse("Invalid request", status=400)
+# ====================================================================
+# SOCIAL MEDIA APP VIEWS (Unchanged for clarity, but included)
+# ====================================================================
 
 @login_required
 def feed(request):
@@ -78,7 +106,6 @@ def create_post(request):
 
     return render(request, 'create_post.html')
 
-# --- LIKE FUNCTIONALITY ---
 @login_required
 def like_post(request, post_id):
     post = get_object_or_404(Post, id=post_id)
@@ -96,7 +123,6 @@ def like_post(request, post_id):
         'total_likes': post.likes.count()
     })
 
-# --- COMMENT FUNCTIONALITY ---
 @login_required
 def add_comment(request, post_id):
     post = get_object_or_404(Post, id=post_id)
@@ -137,6 +163,10 @@ def delete_comment(request, comment_id):
         return redirect('feed')
     
     return redirect('feed')
+
+# ====================================================================
+# AUTHENTICATION VIEWS (Unchanged for clarity, but included)
+# ====================================================================
 
 def login_view(request):
     if request.method == "POST":
@@ -188,8 +218,3 @@ def profile_view(request):
         'user_posts': user_posts,
         'post_count': user_posts.count()
     })
-
-
-@login_required
-def ai(request):
-    return render(request, "ai.html")   # change this if your template has a different name
