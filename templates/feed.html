@@ -1,0 +1,281 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campus Feed - Modern Social Media</title>
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+    <div class="main-wrapper">
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">🎓 Campus</div>
+                <ul class="nav-menu">
+                    <li class="nav-item">
+                        <a href="{% url 'feed' %}" class="nav-link active">
+                            <span class="nav-icon">🏠</span>
+                            <span>Home</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'create_post' %}" class="nav-link">
+                            <span class="nav-icon">✍️</span>
+                            <span>Create Post</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'profile' %}" class="nav-link">
+                            <span class="nav-icon">👤</span>
+                            <span>Profile</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'ai' %}" class="nav-link">
+                            <span class="nav-icon">🤖</span>
+                            <span>AI Assistant</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'logout' %}" class="nav-link">
+                            <span class="nav-icon">🚪</span>
+                            <span>Logout</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <div class="content-area">
+            <!-- HEADER -->
+            <div class="header">
+                <h1>Campus Feed</h1>
+                <div class="header-user">
+                    <span>Welcome, <strong>{{ request.user.username }}</strong></span>
+                    <div class="user-avatar">{{ request.user.username|first|upper }}</div>
+                </div>
+            </div>
+
+            <!-- CREATE POST CARD -->
+            <div class="create-post-card">
+                <div class="post-input-wrapper">
+                    <div class="post-avatar">{{ request.user.username|first|upper }}</div>
+                    <div class="post-input-box">
+                        <form method="POST" action="{% url 'create_post' %}" enctype="multipart/form-data" id="create-post-form">
+                            {% csrf_token %}
+                            <textarea 
+                                class="post-input-field" 
+                                name="content" 
+                                placeholder="What's on your mind?"
+                                rows="2"
+                            ></textarea>
+                            <div class="post-options">
+                                <div class="post-btn-group">
+                                    <label class="post-option-btn" style="cursor: pointer;">
+                                        <span>📷</span>
+                                        <span>Photo/Video</span>
+                                        <input type="file" name="image" style="display: none;" accept="image/*">
+                                    </label>
+                                </div>
+                                <button type="submit" class="post-submit-btn">Post</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- POSTS FEED -->
+            <div id="posts-container">
+                {% for post in posts %}
+                    <div class="post">
+                        <!-- POST HEADER -->
+                        <div class="post-header">
+                            <div class="post-author">
+                                <div class="post-author-avatar">{{ post.user.username|first|upper }}</div>
+                                <div class="post-author-info">
+                                    <p class="post-author-name">{{ post.user.username }}</p>
+                                    <p class="post-author-time">{{ post.created_at|date:"M d, Y \a\t H:i" }}</p>
+                                </div>
+                            </div>
+                            <button class="post-menu-btn">⋯</button>
+                        </div>
+
+                        <!-- POST CONTENT -->
+                        <div class="post-content">{{ post.content }}</div>
+
+                        <!-- POST IMAGE -->
+                        {% if post.image %}
+                            <img src="{{ post.image.url }}" class="post-img" alt="Post image">
+                        {% endif %}
+
+                        <!-- POST ACTIONS -->
+                        <div class="post-actions">
+                            <button class="action-btn like-btn" data-post-id="{{ post.id }}" {% if request.user in post.likes.all %}active{% endif %}>
+                                <span>❤️</span>
+                                <span class="like-count">{{ post.likes.count }}</span>
+                            </button>
+                            <button class="action-btn comment-toggle-btn" data-post-id="{{ post.id }}">
+                                <span>💬</span>
+                                <span class="comment-count">{{ post.comments.count }}</span>
+                            </button>
+                            <button class="action-btn">
+                                <span>📤</span>
+                                <span>Share</span>
+                            </button>
+                        </div>
+
+                        <!-- COMMENTS SECTION -->
+                        <div class="comments-section" id="comments-{{ post.id }}" style="display: none;">
+                            <!-- ADD COMMENT -->
+                            <form class="comment-form" data-post-id="{{ post.id }}">
+                                {% csrf_token %}
+                                <div class="comment-avatar">{{ request.user.username|first|upper }}</div>
+                                <div class="comment-input-wrapper">
+                                    <input 
+                                        type="text" 
+                                        name="content" 
+                                        placeholder="Write a comment..." 
+                                        class="comment-input" 
+                                        required
+                                    >
+                                    <button type="submit" class="comment-submit">Post</button>
+                                </div>
+                            </form>
+
+                            <!-- COMMENTS LIST -->
+                            <div class="comments-list" id="comments-list-{{ post.id }}">
+                                {% for comment in post.comments.all %}
+                                    <div class="comment" id="comment-{{ comment.id }}">
+                                        <div>
+                                            <b>{{ comment.user.username }}</b>
+                                            <small>{{ comment.created_at|date:"M d, Y H:i" }}</small>
+                                            <p>{{ comment.content }}</p>
+                                            {% if request.user == comment.user or request.user == post.user %}
+                                                <button class="delete-comment-btn" data-comment-id="{{ comment.id }}">
+                                                    🗑️ Delete
+                                                </button>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div style="text-align: center; padding: 60px 20px;">
+                        <div style="font-size: 64px; margin-bottom: 20px;">📝</div>
+                        <h3 style="color: #65676b;">No posts yet</h3>
+                        <p style="color: #bcc0c4;">Be the first to share something!</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        // LIKE FUNCTIONALITY
+        document.querySelectorAll('.like-btn').forEach(btn => {
+            btn.addEventListener('click', async function(e) {
+                e.preventDefault();
+                const postId = this.dataset.postId;
+                try {
+                    const response = await fetch(`/like/${postId}/`, {
+                        method: 'POST',
+                        headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value}
+                    });
+                    const data = await response.json();
+                    
+                    this.classList.toggle('active', data.liked);
+                    this.querySelector('.like-count').textContent = data.total_likes;
+                } catch (error) {
+                    console.error('Error:', error);
+                }
+            });
+        });
+
+        // TOGGLE COMMENTS SECTION
+        document.querySelectorAll('.comment-toggle-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const postId = this.dataset.postId;
+                const commentsSection = document.getElementById(`comments-${postId}`);
+                commentsSection.style.display = commentsSection.style.display === 'none' ? 'block' : 'none';
+            });
+        });
+
+        // ADD COMMENT
+        document.querySelectorAll('.comment-form').forEach(form => {
+            form.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const postId = this.dataset.postId;
+                const content = this.querySelector('.comment-input').value;
+                const csrfToken = this.querySelector('[name=csrfmiddlewaretoken]').value;
+
+                try {
+                    const response = await fetch(`/comment/${postId}/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-CSRFToken': csrfToken,
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: `content=${encodeURIComponent(content)}`
+                    });
+                    const data = await response.json();
+
+                    if (data.success) {
+                        const commentsList = document.getElementById(`comments-list-${postId}`);
+                        const newComment = document.createElement('div');
+                        newComment.className = 'comment';
+                        newComment.id = `comment-${data.comment_id}`;
+                        newComment.innerHTML = `
+                            <div>
+                                <b>${data.username}</b>
+                                <small>${data.created_at}</small>
+                                <p>${data.content}</p>
+                                <button class="delete-comment-btn" data-comment-id="${data.comment_id}">🗑️ Delete</button>
+                            </div>
+                        `;
+                        commentsList.appendChild(newComment);
+                        this.reset();
+                        
+                        // Update comment count
+                        const commentCountBtn = document.querySelector(`[data-post-id="${postId}"].comment-toggle-btn`);
+                        const countSpan = commentCountBtn.querySelector('.comment-count');
+                        countSpan.textContent = parseInt(countSpan.textContent) + 1;
+                        
+                        // Attach delete event
+                        newComment.querySelector('.delete-comment-btn').addEventListener('click', deleteComment);
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                }
+            });
+        });
+
+        // DELETE COMMENT
+        function deleteComment(e) {
+            e.preventDefault();
+            if (confirm('Delete this comment?')) {
+                const commentId = this.dataset.commentId;
+                const commentEl = document.getElementById(`comment-${commentId}`);
+                
+                fetch(`/delete-comment/${commentId}/`, {
+                    method: 'POST',
+                    headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value}
+                }).then(() => {
+                    commentEl.remove();
+                });
+            }
+        }
+
+        document.querySelectorAll('.delete-comment-btn').forEach(btn => {
+            btn.addEventListener('click', deleteComment);
+        });
+    </script>
+</body>
+</html>

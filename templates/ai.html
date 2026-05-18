@@ -1,0 +1,191 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Assistant - Campus Feed</title>
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+    <div class="main-wrapper">
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">🎓 Campus</div>
+                <ul class="nav-menu">
+                    <li class="nav-item">
+                        <a href="{% url 'feed' %}" class="nav-link">
+                            <span class="nav-icon">🏠</span>
+                            <span>Home</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'create_post' %}" class="nav-link">
+                            <span class="nav-icon">✍️</span>
+                            <span>Create Post</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'profile' %}" class="nav-link">
+                            <span class="nav-icon">👤</span>
+                            <span>Profile</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'ai' %}" class="nav-link active">
+                            <span class="nav-icon">🤖</span>
+                            <span>AI Assistant</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'logout' %}" class="nav-link">
+                            <span class="nav-icon">🚪</span>
+                            <span>Logout</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <div class="content-area">
+            <div class="ai-container">
+                <!-- MESSAGES -->
+                <div class="ai-messages" id="messages">
+                    <div class="ai-message assistant">
+                        <div class="avatar">🤖</div>
+                        <div class="content">
+                            Hey there! 👋 I'm your AI Assistant. Ask me anything!
+                        </div>
+                    </div>
+                </div>
+
+                <!-- INPUT AREA -->
+                <div class="ai-input-area">
+                    <!-- ADDED method="post" and type="text" for safety -->
+                    <form id="ai-form" method="post">
+                        <textarea 
+                            id="input" 
+                            placeholder="Ask me anything..." 
+                            rows="1"
+                            type="text"
+                        ></textarea>
+                        <button type="submit">Send</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        // Wrap everything in DOMContentLoaded to ensure elements exist
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log(">>> SCRIPT HAS LOADED <<<");
+
+            const messagesContainer = document.getElementById('messages');
+            const inputElement = document.getElementById('input');
+            const formElement = document.getElementById('ai-form');
+
+            if (!formElement) {
+                console.error("CRITICAL ERROR: Form element not found!");
+                return;
+            }
+
+            console.log("Form found:", formElement);
+
+            formElement.addEventListener("submit", async (e) => {
+                console.log(">>> FORM SUBMITTED <<<");
+                e.preventDefault();
+
+                if (!inputElement.value.trim()) return;
+
+                // Add user message
+                const userMessageDiv = document.createElement('div');
+                userMessageDiv.className = 'ai-message user';
+                userMessageDiv.innerHTML = `
+                    <div class="content">${inputElement.value}</div>
+                    <div class="avatar">👤</div>
+                `;
+                messagesContainer.appendChild(userMessageDiv);
+
+                const userInput = inputElement.value;
+                inputElement.value = '';
+                inputElement.style.height = 'auto';
+
+                // Add AI message container
+                const aiMessageDiv = document.createElement('div');
+                aiMessageDiv.className = 'ai-message assistant';
+                aiMessageDiv.innerHTML = `
+                    <div class="avatar">🤖</div>
+                    <div class="content"></div>
+                `;
+                messagesContainer.appendChild(aiMessageDiv);
+                
+                // FIXED: Use class selector instead of duplicate ID
+                const contentDiv = aiMessageDiv.querySelector('.content'); 
+
+                try {
+                    console.log("Sending request to /answer/...");
+                    const response = await fetch("/answer/", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            // IMPORTANT: Add CSRF token if enabled
+                            "X-CSRFToken": getCookie('csrftoken') 
+                        },
+                        body: JSON.stringify({message: userInput})
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const reader = response.body.getReader();
+                    let output = "";
+
+                    while (true) {
+                        const {done, value} = await reader.read();
+                        const chunk = new TextDecoder().decode(value);
+                        output += chunk;
+                        
+                        // Update innerHTML with parsed markdown
+                        contentDiv.innerHTML = marked.parse(output);
+                        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+                        if (done) break;
+                    }
+                } catch (error) {
+                    console.error('Fetch Error:', error);
+                    contentDiv.innerHTML = `<p style="color:red;">Error: ${error.message}</p>`;
+                }
+                
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            });
+
+            // Auto-resize textarea
+            inputElement.addEventListener('input', function(e) {
+                e.target.style.height = 'auto';
+                e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+            });
+            
+            // Helper function to get CSRF cookie
+            function getCookie(name) {
+                let cookieValue = null;
+                if (document.cookie && document.cookie !== '') {
+                    const cookies = document.cookie.split(';');
+                    for (let i = 0; i < cookies.length; i++) {
+                        const cookie = cookies[i].trim();
+                        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                            break;
+                        }
+                    }
+                }
+                return cookieValue;
+            }
+        });
+    </script>
+</body>
+</html>

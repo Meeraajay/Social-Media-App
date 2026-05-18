@@ -1,0 +1,84 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Post</title>
+    <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+    <div class="main-wrapper">
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">🎓 Campus</div>
+                <ul class="nav-menu">
+                    <li class="nav-item">
+                        <a href="{% url 'feed' %}" class="nav-link">
+                            <span class="nav-icon">🏠</span>
+                            <span>Home</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'create_post' %}" class="nav-link active">
+                            <span class="nav-icon">✍️</span>
+                            <span>Create Post</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'profile' %}" class="nav-link">
+                            <span class="nav-icon">👤</span>
+                            <span>Profile</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'ai' %}" class="nav-link">
+                            <span class="nav-icon">🤖</span>
+                            <span>AI Assistant</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{% url 'logout' %}" class="nav-link">
+                            <span class="nav-icon">🚪</span>
+                            <span>Logout</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <div class="content-area">
+            <div class="auth-box" style="max-width: 600px; margin: 0 auto;">
+                <h2>Create a New Post</h2>
+                <p class="auth-subtitle">Share your thoughts with the campus community</p>
+
+                <form method="POST" enctype="multipart/form-data" class="auth-form">
+                    {% csrf_token %}
+
+                    <div class="form-group">
+                        <label>What's on your mind?</label>
+                        <textarea 
+                            name="content" 
+                            placeholder="Write something interesting..."
+                            required
+                        ></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Add a photo or video (optional)</label>
+                        <input type="file" name="image" accept="image/*,video/*">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">📤 Post to Feed</button>
+                </form>
+
+                <div class="auth-link">
+                    <a href="{% url 'feed' %}">← Back to Feed</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'style.css' %}">
+
+<div class="container">
+    <div class="post">
+        <h2>👤 Profile Page</h2>
+        <br>
+
+        <p><b>Username:</b> {{ user.username }}</p><br>
+        <p><b>Email:</b> {{ user.email }}</p><br>
+        <p><b>Total Posts:</b> {{ post_count }}</p><br>
+        
+
+        <a href="{% url 'feed' %}">← Back to Feed</a>
+    </div>
+</div>
